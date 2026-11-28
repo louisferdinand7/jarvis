@@ -68,6 +68,14 @@ body{margin:0;background:#000;color:#fff3e0;font:15px/1.4 "JetBrains Mono",ui-mo
 .ks .bt{display:flex;gap:10px;margin-top:12px}
 .ks .bt button{height:48px;border-radius:12px;font:inherit;cursor:pointer;padding:0 18px}
 #keySave{flex:1;border:1px solid var(--au);background:rgba(255,120,30,.25);color:#fff}
+#keySheet,#outSheet{max-height:88vh;overflow:auto}
+.ks .lb{display:block;margin:12px 2px 6px;font-size:13px;color:var(--dim)}
+.ks input{font-size:16px}
+.gm{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,138,42,.15);font-size:14px;flex-wrap:wrap}
+.gm b{color:#ffd9b8;font-weight:400}
+#gmBtn,#outCopy{height:44px;border-radius:12px;border:1px solid var(--au);background:rgba(255,120,30,.18);color:#fff;font:inherit;padding:0 16px;cursor:pointer}
+.adv{margin-top:12px;font-size:13px;color:var(--dim)}.adv summary{cursor:pointer;padding:8px 0}
+#outB{white-space:pre-wrap;font:15px/1.6 "JetBrains Mono",monospace;color:#fff3e0;margin:6px 2px 4px;max-height:58vh;overflow:auto;user-select:text;-webkit-user-select:text}
 #keyDel{border:1px solid rgba(255,138,42,.25);background:transparent;color:var(--dim)}
 @media(max-width:700px){
   #p0,#p1,#p2{top:auto;bottom:13%;padding:8px 14px 8px 8px;gap:8px}
@@ -80,6 +88,7 @@ body{margin:0;background:#000;color:#fff3e0;font:15px/1.4 "JetBrains Mono",ui-mo
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
 <canvas id="gl" aria-hidden="true"></canvas>
@@ -101,10 +110,20 @@ body{margin:0;background:#000;color:#fff3e0;font:15px/1.4 "JetBrains Mono",ui-mo
   <div id="rows"></div>
 </div>
 <div class="sheet ks" id="keySheet" role="dialog" aria-labelledby="ksT">
-  <div class="sh"><span class="n" id="ksT">Kunci Gemini</span><button class="x" id="keyX" aria-label="Tutup">×</button></div>
-  <p>Tempel API key dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Kunci ini cuma disimpan di perangkat ini.</p>
-  <input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="Tempel kunci di sini" aria-label="API key Gemini">
-  <div class="bt"><button id="keySave">Simpan</button><button id="keyDel">Hapus</button></div>
+  <div class="sh"><span class="n" id="ksT">Pengaturan</span><button class="x" id="keyX" aria-label="Tutup">×</button></div>
+  <p>Semua kunci cuma disimpan di perangkat ini.</p>
+  <label class="lb" for="keyIn">1. Kunci Gemini (wajib) · <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">ambil gratis</a></label>
+  <input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="Tempel kunci Gemini">
+  <label class="lb" for="ckIn">2. Kunci Claude (untuk tugas berat) · <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">ambil di sini</a></label>
+  <input id="ckIn" type="password" autocomplete="off" spellcheck="false" placeholder="Tempel kunci Claude (opsional)">
+  <div class="bt"><button id="keySave">Simpan</button><button id="keyDel">Hapus semua</button></div>
+  <div class="gm"><span>3. Gmail · <b id="gmSt">Belum tersambung</b></span><button id="gmBtn">Sambungkan Gmail</button></div>
+  <details class="adv"><summary>Lanjutan</summary><label class="lb" for="gcIn">Google Client ID</label><input id="gcIn" autocomplete="off" spellcheck="false" placeholder="xxxx.apps.googleusercontent.com"></details>
+</div>
+<div class="sheet ks" id="outSheet" role="dialog" aria-labelledby="outT">
+  <div class="sh"><span class="n" id="outT">Hasil</span><button class="x" id="outX" aria-label="Tutup">×</button></div>
+  <pre id="outB"></pre>
+  <div class="bt"><button id="outCopy">Salin</button></div>
 </div>
 <div class="foot">Suara: Gemini Live · kartu masih data contoh</div>
 
@@ -157,7 +176,9 @@ addEventListener('pointerup',up);addEventListener('pointercancel',up);
 const $=id=>document.getElementById(id);
 const MODEL='models/gemini-3.1-flash-live-preview';
 const VOICE='Puck';
-const PROMPT='Kamu Jarvis, asisten pribadi seorang kreator konten di Indonesia. Selalu jawab dalam bahasa Indonesia sehari-hari yang santai dan sopan. Jawab singkat, satu sampai tiga kalimat, enak didengar, tanpa daftar poin. Panggil penggunamu "bos". Kamu belum tersambung ke jadwal, email, atau data Reels, jadi kalau ditanya soal itu, bilang jujur bahwa fitur itu menyusul. Jangan pernah mengarang fakta, angka, atau testimoni.';
+const PROMPT='Kamu Jarvis, asisten pribadi seorang kreator konten di Indonesia. Selalu jawab dalam bahasa Indonesia sehari-hari yang santai dan sopan. Jawab singkat, satu sampai tiga kalimat, enak didengar, tanpa daftar poin. Panggil penggunamu "bos". Jangan pernah mengarang fakta, angka, atau testimoni. '+
+ 'Alatmu: (1) Google Search untuk info terbaru, berita, harga, tren. (2) cari_email dan baca_email untuk Gmail. Saat merangkum email, sebut pengirim dan intinya saja. (3) buat_draf_balasan: kamu TIDAK bisa mengirim email, hanya menyimpan draf. Bacakan dulu inti balasannya dan tanya "mau aku simpan jadi draf?", baru panggil alatnya setelah dia setuju. (4) Kalau alat minta_claude tersedia, pakai untuk tugas berat: menulis naskah video, menulis balasan email penting, analisa panjang. Sertakan konteks lengkap. Setelah Claude menjawab, ringkas hasilnya dalam satu atau dua kalimat dan bilang teks lengkapnya ada di layar, jangan bacakan semuanya. '+
+ 'Kalau alat membalas gmail_belum_tersambung, bilang: ketuk tulisan Jarvis di kiri atas lalu Sambungkan Gmail. Kalau minta_claude tidak tersedia, kerjakan tugas berat itu sendiri sebaik mungkin, dan tulis hasil panjang dengan singkat saat diucapkan. Jam sekarang di perangkat pengguna: '+new Date().toLocaleString('id-ID')+'.';
 const URL_WS='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
 const KEY='jarvis_gemini_key';
 const mic=$('mic'),cap=$('cap'),ks=$('keySheet'),kin=$('keyIn');
@@ -168,12 +189,16 @@ const mode=m=>{J.mode=m;J.expandTarget=0;mic.classList.toggle('on',m!=='idle');m
 const say=(t,hold)=>{clearTimeout(capT);cap.textContent=t;cap.classList.add('on');if(!hold)capT=setTimeout(()=>cap.classList.remove('on'),4000)};
 
 // ---- kunci ----
-const openKey=()=>{kin.value=localStorage.getItem(KEY)||'';ks.classList.add('open');setTimeout(()=>kin.focus(),300)};
+const openKey=()=>{kin.value=localStorage.getItem(KEY)||'';$('ckIn').value=localStorage.getItem('jarvis_claude_key')||'';$('gcIn').value=localStorage.getItem('jarvis_google_client_id')||'';gmailStatus();ks.classList.add('open');setTimeout(()=>kin.focus(),300)};
 const closeKey=()=>ks.classList.remove('open');
-$('keySave').addEventListener('click',()=>{const v=kin.value.trim();if(!v){kin.focus();return}localStorage.setItem(KEY,v);closeKey();say('Kunci tersimpan. Ketuk mic untuk mulai.')});
-$('keyDel').addEventListener('click',()=>{localStorage.removeItem(KEY);kin.value='';say('Kunci dihapus dari perangkat ini.')});
+$('keySave').addEventListener('click',()=>{const v=kin.value.trim();if(!v){kin.focus();return}localStorage.setItem(KEY,v);const ck=$('ckIn').value.trim();ck?localStorage.setItem('jarvis_claude_key',ck):localStorage.removeItem('jarvis_claude_key');const gc=$('gcIn').value.trim();gc?localStorage.setItem('jarvis_google_client_id',gc):localStorage.removeItem('jarvis_google_client_id');closeKey();say('Kunci tersimpan. Ketuk mic untuk mulai.')});
+$('keyDel').addEventListener('click',()=>{['jarvis_gemini_key','jarvis_claude_key','jarvis_gmail_token'].forEach(k=>localStorage.removeItem(k));kin.value='';$('ckIn').value='';say('Semua kunci dihapus dari perangkat ini.')});
 $('keyX').addEventListener('click',closeKey);
 $('brand').addEventListener('click',openKey);
+$('gmBtn').addEventListener('click',async()=>{const gc=$('gcIn').value.trim();if(gc)localStorage.setItem('jarvis_google_client_id',gc);
+  if(!gClientId()){$('gmSt').textContent='Butuh Google Client ID dulu';return}
+  if(!window.google||!google.accounts){$('gmSt').textContent='Lagi memuat, coba lagi';return}
+  const ok=await gConnect(false);$('gmSt').textContent=ok?'Tersambung':'Gagal, coba lagi';if(ok)say('Gmail tersambung.')});
 
 // ---- audio ----
 const WORKLET=`class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.a=0;this.s=0;this.n=0;this.b=[]}
@@ -192,6 +217,83 @@ const play=data=>{const bin=atob(data),n=bin.length>>1,f=new Float32Array(n);
   if(J.mode!=='speaking')mode('speaking')};
 const hush=()=>{srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[];playT=0};
 
+
+// ===== ALAT JARVIS: Gmail + oper ke Claude =====
+// Semua kunci & token disimpan di perangkat ini saja (localStorage), tidak ada di kode.
+const GOOGLE_CLIENT_ID_DEFAULT='';   // isi Client ID OAuth Google kamu di sini (aman, bukan rahasia)
+const CKEY='jarvis_claude_key',GCID='jarvis_google_client_id',GTOK='jarvis_gmail_token';
+const GSCOPE='https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose';
+const gClientId=()=>localStorage.getItem(GCID)||GOOGLE_CLIENT_ID_DEFAULT;
+let gTok=null;try{gTok=JSON.parse(localStorage.getItem(GTOK)||'null')}catch(e){}
+const gValid=()=>gTok&&gTok.exp>Date.now()+60000;
+const gmailStatus=()=>{const el=$('gmSt');if(el)el.textContent=gValid()?'Tersambung':(gTok?'Perlu sambung ulang':'Belum tersambung')};
+let tokenClient=null;
+const gConnect=(silent)=>new Promise(res=>{
+  const id=gClientId();if(!id||!window.google||!google.accounts){res(false);return}
+  if(!tokenClient)tokenClient=google.accounts.oauth2.initTokenClient({client_id:id,scope:GSCOPE,callback:()=>{}});
+  tokenClient.callback=r=>{if(r&&r.access_token){gTok={t:r.access_token,exp:Date.now()+(+r.expires_in||3600)*1000};localStorage.setItem(GTOK,JSON.stringify(gTok));gmailStatus();res(true)}else res(false)};
+  tokenClient.error_callback=()=>res(false);
+  tokenClient.requestAccessToken({prompt:silent?'':'consent'})});
+const gapi=async(path,opt={})=>{
+  if(!gValid())throw new Error('gmail_belum_tersambung');
+  const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/'+path,{...opt,headers:{Authorization:'Bearer '+gTok.t,'Content-Type':'application/json'}});
+  if(r.status===401){gTok=null;localStorage.removeItem(GTOK);gmailStatus();throw new Error('gmail_belum_tersambung')}
+  if(!r.ok)throw new Error('gmail_error_'+r.status);return r.json()};
+const hdr=(m,n)=>((m.payload&&m.payload.headers)||[]).find(h=>h.name.toLowerCase()===n.toLowerCase())?.value||'';
+const unb64=s=>{const b=atob(s.replace(/-/g,'+').replace(/_/g,'/'));return new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0)))};
+const b64u=s=>{const u=new TextEncoder().encode(s);let x='';for(let i=0;i<u.length;i+=8192)x+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(x).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const bodyText=p=>{if(!p)return'';
+  if(p.mimeType==='text/plain'&&p.body&&p.body.data)return unb64(p.body.data);
+  if(p.parts){for(const q of p.parts){const t=bodyText(q);if(t)return t}}
+  if(p.mimeType==='text/html'&&p.body&&p.body.data){const d=new DOMParser().parseFromString(unb64(p.body.data),'text/html');return d.body.textContent||''}
+  return''};
+
+const T={
+  async cari_email({kueri='',jumlah=5}){
+    const l=await gapi('messages?maxResults='+Math.min(10,+jumlah||5)+'&q='+encodeURIComponent(kueri||'in:inbox'));
+    const ids=(l.messages||[]).map(m=>m.id);
+    const out=await Promise.all(ids.map(id=>gapi('messages/'+id+'?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date')));
+    return{email:out.map(m=>({id:m.id,dari:hdr(m,'From'),subjek:hdr(m,'Subject'),tanggal:hdr(m,'Date'),cuplikan:m.snippet,belum_dibaca:(m.labelIds||[]).includes('UNREAD')}))}},
+  async baca_email({id}){
+    const m=await gapi('messages/'+encodeURIComponent(id)+'?format=full');
+    return{id:m.id,dari:hdr(m,'From'),kepada:hdr(m,'To'),subjek:hdr(m,'Subject'),tanggal:hdr(m,'Date'),isi:bodyText(m.payload).replace(/\n{3,}/g,'\n\n').slice(0,6000)}},
+  async buat_draf_balasan({id,isi}){
+    const m=await gapi('messages/'+encodeURIComponent(id)+'?format=metadata&metadataHeaders=From&metadataHeaders=Reply-To&metadataHeaders=Subject&metadataHeaders=Message-ID');
+    let sub=hdr(m,'Subject');if(!/^re:/i.test(sub))sub='Re: '+sub;
+    const mid=hdr(m,'Message-ID'),to=hdr(m,'Reply-To')||hdr(m,'From');
+    const raw=['To: '+to,'Subject: =?UTF-8?B?'+btoa(String.fromCharCode(...new TextEncoder().encode(sub)))+'?=',mid?'In-Reply-To: '+mid:'',mid?'References: '+mid:'','MIME-Version: 1.0','Content-Type: text/plain; charset="UTF-8"','Content-Transfer-Encoding: 8bit','',isi].filter((x,i,a)=>x!==''||i===a.length-2).join('\r\n');
+    await gapi('drafts',{method:'POST',body:JSON.stringify({message:{raw:b64u(raw),threadId:m.threadId}})});
+    showOut('Draf balasan untuk '+to,isi);
+    return{hasil:'Draf tersimpan di folder Draf Gmail. Belum terkirim.'}},
+  async minta_claude({tugas,konteks=''}){
+    const key=localStorage.getItem(CKEY);if(!key)return{error:'claude_belum_disetel'};
+    say('Lagi minta bantuan Claude…',1);
+    const {default:Anthropic}=await import('https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk/+esm');
+    const c=new Anthropic({apiKey:key,dangerouslyAllowBrowser:true});
+    const r=await c.beta.messages.create({model:'claude-opus-5-5',max_tokens:16000,
+      betas:['server-side-fallback-2026-07-01'],fallbacks:'default',output_config:{effort:'medium'},
+      system:CLAUDE_SYS,messages:[{role:'user',content:'Tugas: '+tugas+(konteks?'\n\nKonteks:\n'+konteks:'')}]});
+    if(r.stop_reason==='refusal')return{error:'claude_menolak'};
+    const text=r.content.filter(b=>b.type==='text').map(b=>b.text).join('').trim();
+    showOut('Dari Claude',text);
+    return{hasil:text.slice(0,4000),catatan:'Teks lengkap sudah tampil di layar.'}}
+};
+const CLAUDE_SYS='Kamu membantu Jarvis, asisten pribadi seorang kreator konten shortform berbahasa Indonesia (Reels, TikTok, Shorts). Tulis dalam bahasa Indonesia sehari-hari, kalimat pendek, enak diucapkan, hindari istilah Inggris teknis. Untuk naskah video: tulis sebagai kalimat utuh yang tinggal dibaca, urutannya hook di 3 detik pertama, isi yang mengalir dengan satu titik balik, lalu satu ajakan penutup. Untuk balasan email: sopan, jelas, siap dikirim, tanpa basa-basi berlebihan. Jangan janji hasil seperti "pasti viral", jangan pakai kata "buruan" atau "terbatas", jangan pakai pembuka klise, dan jangan pernah mengarang fakta, angka, atau testimoni. Langsung berikan hasilnya tanpa pengantar.';
+const S=(p,req)=>({type:'OBJECT',properties:p,required:req});
+const FUNCS=[
+  {name:'cari_email',description:'Cari email di Gmail pengguna. Pakai sintaks pencarian Gmail, misalnya "is:unread", "from:nama", "newer_than:2d", "subject:kontrak". Kosongkan untuk email terbaru di kotak masuk.',parameters:S({kueri:{type:'STRING'},jumlah:{type:'INTEGER',description:'1 sampai 10'}},[])},
+  {name:'baca_email',description:'Baca isi lengkap satu email berdasarkan id dari cari_email.',parameters:S({id:{type:'STRING'}},['id'])},
+  {name:'buat_draf_balasan',description:'Simpan draf balasan untuk satu email di folder Draf Gmail. TIDAK mengirim. Hanya panggil setelah pengguna setuju isi balasannya.',parameters:S({id:{type:'STRING'},isi:{type:'STRING',description:'Isi balasan lengkap'}},['id','isi'])},
+  {name:'minta_claude',description:'Oper tugas berat ke Claude: menulis naskah video, menulis balasan email penting, analisa panjang, riset ide konten yang mendalam. Sertakan semua konteks yang dibutuhkan, misalnya isi email atau detail permintaan pengguna.',parameters:S({tugas:{type:'STRING'},konteks:{type:'STRING'}},['tugas'])}
+];
+const runTool=async fc=>{try{const f=T[fc.name];if(!f)return{error:'alat_tidak_dikenal'};return await f(fc.args||{})}
+  catch(e){console.warn('[Jarvis] alat',fc.name,e);return{error:String(e&&e.message||e)}}};
+
+// ---- panel hasil ----
+const showOut=(title,text)=>{$('outT').textContent=title;$('outB').textContent=text;$('outSheet').classList.add('open')};
+$('outX').addEventListener('click',()=>$('outSheet').classList.remove('open'));
+$('outCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('outB').textContent);$('outCopy').textContent='Tersalin'}catch(e){$('outCopy').textContent='Gagal menyalin'}setTimeout(()=>$('outCopy').textContent='Salin',1500)});
+
 // ---- sesi ----
 const stop=(msg)=>{on=false;hush();
   if(ws){ws.onclose=null;try{ws.close()}catch(e){}ws=null}
@@ -202,6 +304,7 @@ const stop=(msg)=>{on=false;hush();
 
 const start=async()=>{
   const key=localStorage.getItem(KEY);if(!key){openKey();return}
+  if(gTok&&!gValid())gConnect(true);
   on=true;mode('listening');say('Menyambung…',1);
   try{
     ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
@@ -216,6 +319,7 @@ const start=async()=>{
   ws.onopen=()=>ws.send(JSON.stringify({setup:{model:MODEL,
     generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}},
     systemInstruction:{parts:[{text:PROMPT}]},
+    tools:[{googleSearch:{}},{functionDeclarations:localStorage.getItem(CKEY)?FUNCS:FUNCS.filter(x=>x.name!=='minta_claude')}],
     outputAudioTranscription:{},
     contextWindowCompression:{slidingWindow:{}}}}));
   ws.onmessage=async ev=>{let m;try{m=JSON.parse(typeof ev.data==='string'?ev.data:await ev.data.text())}catch(e){return}
@@ -235,6 +339,10 @@ const start=async()=>{
       for(const p of parts)if(p.inlineData&&p.inlineData.data)play(p.inlineData.data);
       if(sc.outputTranscription&&sc.outputTranscription.text){said+=sc.outputTranscription.text;say(said.slice(-140),1)}
       if(sc.turnComplete){said='';clearTimeout(capT);capT=setTimeout(()=>cap.classList.remove('on'),3500)}
+    }
+    if(m.toolCall&&m.toolCall.functionCalls){
+      const res=await Promise.all(m.toolCall.functionCalls.map(async fc=>({id:fc.id,name:fc.name,response:await runTool(fc)})));
+      if(ws&&ws.readyState===1)ws.send(JSON.stringify({toolResponse:{functionResponses:res}}));
     }
     if(m.goAway)say('Sesi hampir habis. Ketuk mic lagi untuk lanjut.',1);
   };
