@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jarvis, suara Gemini</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sinematik, hangat, nyaris tanpa kata. Seperti benda yang melayang di udara.
+   IDEA: bola sangkar hologram dari ribuan garis putus-putus, melayang di lab gelap kebiruan.
+   PICTURE: bola 3D sungguhan (WebGL) dengan lapisan tembus pandang, titik debu, cincin, bloom.
+   COLOUR and TYPE: hitam hangat, oranye amber, inti putih membara; Michroma + JetBrains Mono.
+   LAYOUT: jam di atas, bola di tengah, tiga pod ikon+angka, tombol mic bulat di bawah. */
+:root{color-scheme:dark;--bg:#050201;--au:#ff8a2a;--au2:#ffb070;--hot:#ff3d1f;--dim:#8a6a52}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:#000;color:#fff3e0;font:15px/1.4 "JetBrains Mono",ui-monospace,monospace;overflow:hidden;user-select:none;-webkit-user-select:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}#gl:active{cursor:grabbing}
+.vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 50%,rgba(0,0,0,.7) 100%)}
+.app{position:relative;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:calc(14px + env(safe-area-inset-top)) max(4vw,16px) calc(22px + env(safe-area-inset-bottom));pointer-events:none}
+.app button{pointer-events:auto}
+.top{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--dim);letter-spacing:.18em;text-transform:uppercase}
+.top b{color:#ffd9b8;font-weight:400;font-size:13px}
+.live{font-family:Michroma,sans-serif;color:#ffd9b8;letter-spacing:.35em}
+.live{display:flex;align-items:center;gap:8px}
+.live i{width:7px;height:7px;border-radius:50%;background:var(--au);box-shadow:0 0 10px var(--au);animation:bl 2.4s infinite}
+@keyframes bl{50%{opacity:.3}}
+.stage{position:relative}
+.clock{position:absolute;top:1%;left:0;right:0;text-align:center;font-family:Michroma,sans-serif;font-weight:400;font-size:clamp(34px,5.6vw,58px);letter-spacing:.08em;line-height:1;color:#fff1e2;text-shadow:0 0 18px rgba(255,120,30,.6),0 0 50px rgba(255,80,10,.3);font-variant-numeric:tabular-nums;pointer-events:none}
+.clock small{display:block;font-family:"JetBrains Mono",monospace;font-size:13px;letter-spacing:.42em;margin-left:.42em;color:var(--dim);margin-top:8px;font-weight:400;text-shadow:none}
+.hint{position:absolute;bottom:3%;left:0;right:0;text-align:center;font-size:13px;color:var(--dim);letter-spacing:.3em;text-transform:uppercase;transition:opacity .5s;pointer-events:none}
+.cap{position:absolute;bottom:3%;left:0;right:0;text-align:center;font-size:clamp(16px,2vw,19px);min-height:1.5em;opacity:0;transition:opacity .4s;padding:0 12px;text-wrap:balance;text-shadow:0 0 14px rgba(255,120,30,.6);pointer-events:none;letter-spacing:.04em}
+.cap.on{opacity:1}
+.pod{position:absolute;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 10px;border-radius:999px;border:1px solid rgba(255,138,42,.25);background:rgba(20,12,4,.45);backdrop-filter:blur(8px);color:inherit;font:inherit;cursor:pointer;transition:transform .3s,border-color .3s,box-shadow .3s}
+.pod:hover,.pod.act{border-color:rgba(255,160,90,.75);box-shadow:0 0 28px rgba(255,100,20,.35);transform:scale(1.05)}
+.pod:focus-visible,.mic:focus-visible,.x:focus-visible{outline:2px solid var(--au2);outline-offset:3px}
+.ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,120,30,.12);border:1px solid rgba(255,138,42,.45)}
+.ic svg{width:20px;height:20px;stroke:var(--au2);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.n{font-family:Michroma,sans-serif;font-size:24px;line-height:1}
+.pod em{position:absolute;top:6px;left:40px;width:9px;height:9px;border-radius:50%;background:var(--hot);box-shadow:0 0 10px var(--hot)}
+#p0{left:4%;top:44%}#p1{right:4%;top:30%}#p2{right:8%;top:62%}
+.dock{display:flex;justify-content:center}
+.mic{position:relative;width:78px;height:78px;border-radius:50%;border:1px solid rgba(255,138,42,.55);background:radial-gradient(circle at 50% 40%,rgba(255,110,30,.35),rgba(6,4,3,.85));cursor:pointer;display:grid;place-items:center;color:var(--au2);transition:.3s;box-shadow:0 0 30px rgba(255,90,20,.25)}
+.mic svg{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round}
+.mic::before,.mic::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:1px solid rgba(255,138,42,.3);animation:rp 3s infinite}
+.mic::after{animation-delay:1.5s}
+@keyframes rp{0%{transform:scale(.9);opacity:.8}100%{transform:scale(1.55);opacity:0}}
+.mic.on{color:#fff;border-color:#fff0d0;background:radial-gradient(circle at 50% 40%,rgba(255,220,160,.6),rgba(255,90,40,.4));box-shadow:0 0 50px rgba(255,120,30,.7)}
+.mic.on::before,.mic.on::after{border-color:rgba(255,220,160,.6);animation-duration:1.1s}
+.sheet{position:fixed;left:50%;bottom:0;width:min(440px,100%);transform:translate(-50%,105%);transition:transform .45s cubic-bezier(.2,.8,.2,1);background:rgba(18,11,5,.88);backdrop-filter:blur(16px);border:1px solid rgba(255,138,42,.2);border-bottom:0;border-radius:24px 24px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));z-index:5}
+.sheet.open{transform:translate(-50%,0)}
+.sh{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.sh .n{font-size:16px;letter-spacing:.2em;text-transform:uppercase}
+.x{margin-left:auto;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,138,42,.25);background:transparent;color:var(--dim);font:inherit;font-size:20px;cursor:pointer}
+.row{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 4px;border-top:1px solid rgba(255,138,42,.1)}
+.row .k{color:var(--au);white-space:nowrap}
+.row .v{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{width:8px;height:8px;border-radius:50%;background:rgba(255,138,42,.3)}
+.row.hot .k{color:var(--hot)}.row.hot .s{background:var(--hot);box-shadow:0 0 8px var(--hot)}
+.foot{position:fixed;right:max(4vw,16px);bottom:calc(10px + env(safe-area-inset-bottom));font-size:13px;color:#5a4a3a;pointer-events:none}
+.nogl{position:fixed;inset:0;display:none;place-items:center;color:var(--dim);font-size:14px;pointer-events:none}
+.live{background:none;border:0;padding:6px 0;font-size:13px;cursor:pointer;text-transform:uppercase}
+.ks p{margin:4px 2px 12px;color:#e8cdb4;font-size:14px;line-height:1.5}
+.ks a{color:var(--au2)}
+.ks input{width:100%;height:48px;border-radius:12px;border:1px solid rgba(255,138,42,.35);background:rgba(0,0,0,.4);color:#fff3e0;font:inherit;padding:0 14px;outline:none}
+.ks input:focus{border-color:var(--au2)}
+.ks .bt{display:flex;gap:10px;margin-top:12px}
+.ks .bt button{height:48px;border-radius:12px;font:inherit;cursor:pointer;padding:0 18px}
+#keySave{flex:1;border:1px solid var(--au);background:rgba(255,120,30,.25);color:#fff}
+#keyDel{border:1px solid rgba(255,138,42,.25);background:transparent;color:var(--dim)}
+@media(max-width:700px){
+  #p0,#p1,#p2{top:auto;bottom:13%;padding:8px 14px 8px 8px;gap:8px}
+  #p0{left:0;right:auto}#p1{left:50%;right:auto;transform:translateX(-50%)}#p2{right:0}
+  #p1:hover,#p1.act{transform:translateX(-50%) scale(1.05)}
+  .ic{width:36px;height:36px}.ic svg{width:17px;height:17px}.n{font-size:19px}
+  .pod em{left:32px;top:4px}
+  .hint,.cap{bottom:0}.foot{display:none}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="gl" aria-hidden="true"></canvas>
+<div class="nogl" id="nogl">Tampilan 3D butuh browser dengan WebGL.</div>
+<div class="app">
+  <div class="top"><button class="live" id="brand" aria-label="Pengaturan kunci Gemini"><i></i>Jarvis</button><b id="day">Min, 22 Nov</b></div>
+  <div class="stage" id="stage" aria-label="Hologram Jarvis">
+    <div class="clock"><span id="clock">08.00</span><small id="greet">SELAMAT PAGI</small></div>
+    <button class="pod" id="p0" data-k="0" aria-label="Jadwal, 4 agenda"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg></span><span class="n">4</span></button>
+    <button class="pod" id="p1" data-k="1" aria-label="Email penting, 3"><span class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="3"/><path d="m4 7.5 8 6 8-6"/></svg></span><em></em><span class="n">3</span></button>
+    <button class="pod" id="p2" data-k="2" aria-label="Ide konten, 3"><span class="ic"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg></span><span class="n">3</span></button>
+    <p class="hint" id="hint">Putar · zoom · geser dua jari</p>
+    <p class="cap" id="cap" aria-live="polite"></p>
+  </div>
+  <div class="dock"><button class="mic" id="mic" aria-label="Ketuk untuk bicara" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button></div>
+</div>
+<div class="sheet" id="sheet" role="dialog" aria-labelledby="shT">
+  <div class="sh"><span class="ic" id="shI"></span><span class="n" id="shT"></span><button class="x" id="x" aria-label="Tutup">×</button></div>
+  <div id="rows"></div>
+</div>
+<div class="sheet ks" id="keySheet" role="dialog" aria-labelledby="ksT">
+  <div class="sh"><span class="n" id="ksT">Kunci Gemini</span><button class="x" id="keyX" aria-label="Tutup">×</button></div>
+  <p>Tempel API key dari <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Kunci ini cuma disimpan di perangkat ini.</p>
+  <input id="keyIn" type="password" autocomplete="off" spellcheck="false" placeholder="Tempel kunci di sini" aria-label="API key Gemini">
+  <div class="bt"><button id="keySave">Simpan</button><button id="keyDel">Hapus</button></div>
+</div>
+<div class="foot">Suara: Gemini Live · kartu masih data contoh</div>
+
+<script>
+// ===== UI (tanpa 3D) =====
+window.J={expandTarget:0,heat:0,mode:'idle'};
+{
+const $=id=>document.getElementById(id);
+const data=[
+  {t:'Jadwal',rows:[['09.00','Rekam Reels'],['11.30','Call klien brand',1],['14.00','Edit & posting'],['19.30','Olahraga']]},
+  {t:'Email',rows:[['BK','Revisi brief kampanye',1],['RA','Draft video siap'],['BP','Tagihan 25 Nov']]},
+  {t:'Ide',rows:[['01','3 kesalahan video sepi'],['02','Sehari bareng Jarvis',1],['03','Atur konten 10 menit']]}
+];
+const pods=[...document.querySelectorAll('.pod')];let openK=-1;
+const openSheet=k=>{if(openK===k){closeSheet();return}openK=k;const d=data[k];
+  $('shI').innerHTML=pods[k].querySelector('.ic').innerHTML;$('shT').textContent=d.t;
+  $('rows').innerHTML=d.rows.map(r=>`<div class="row ${r[2]?'hot':''}"><span class="k">${r[0]}</span><span class="v">${r[1]}</span><span class="s"></span></div>`).join('');
+  pods.forEach((p,i)=>p.classList.toggle('act',i===k));$('sheet').classList.add('open')};
+const closeSheet=()=>{openK=-1;$('sheet').classList.remove('open');pods.forEach(p=>p.classList.remove('act'))};
+pods.forEach(p=>p.addEventListener('click',e=>{e.stopPropagation();openSheet(+p.dataset.k)}));
+pods.forEach(p=>p.addEventListener('pointerdown',e=>e.stopPropagation()));
+$('x').addEventListener('click',closeSheet);
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+const hari=['Min','Sen','Sel','Rab','Kam','Jum','Sab'],bln=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const tick=()=>{const d=new Date(),h=d.getHours();
+  $('clock').textContent=String(h).padStart(2,'0')+'.'+String(d.getMinutes()).padStart(2,'0');
+  $('day').textContent=hari[d.getDay()]+', '+d.getDate()+' '+bln[d.getMonth()];
+  $('greet').textContent=h<11?'SELAMAT PAGI':h<15?'SELAMAT SIANG':h<18?'SELAMAT SORE':'SELAMAT MALAM'};
+tick();setInterval(tick,20000);
+
+// tekan & tahan bola
+// geser = putar (OrbitControls); tahan diam = mengembang
+const gl=$('gl');let held=false,hold=null,sx=0,sy=0;
+gl.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;$('hint').style.opacity=0;closeSheet();
+  hold=setTimeout(()=>{held=true;J.expandTarget=1},260)});
+addEventListener('pointermove',e=>{if(hold&&!held&&Math.hypot(e.clientX-sx,e.clientY-sy)>8){clearTimeout(hold);hold=null}});
+let ptrs=0;gl.addEventListener('pointerdown',()=>{ptrs++;if(ptrs>1){clearTimeout(hold);hold=null;if(held){held=false;J.expandTarget=0}}});
+addEventListener('pointerup',()=>{ptrs=Math.max(0,ptrs-1)});addEventListener('pointercancel',()=>{ptrs=0});
+gl.addEventListener('dblclick',()=>window.Jarvis&&Jarvis.resetView());
+const up=()=>{clearTimeout(hold);hold=null;if(held){held=false;if(J.mode==='idle')J.expandTarget=0}};
+addEventListener('pointerup',up);addEventListener('pointercancel',up);
+
+
+}
+</script>
+<script>
+// ===== SUARA: Gemini Live (otak + suara dalam satu sambungan) =====
+// Kunci API disimpan di localStorage perangkat ini saja, tidak pernah ditulis di kode.
+{
+const $=id=>document.getElementById(id);
+const MODEL='models/gemini-3.1-flash-live-preview';
+const VOICE='Puck';
+const PROMPT='Kamu Jarvis, asisten pribadi seorang kreator konten di Indonesia. Selalu jawab dalam bahasa Indonesia sehari-hari yang santai dan sopan. Jawab singkat, satu sampai tiga kalimat, enak didengar, tanpa daftar poin. Panggil penggunamu "bos". Kamu belum tersambung ke jadwal, email, atau data Reels, jadi kalau ditanya soal itu, bilang jujur bahwa fitur itu menyusul. Jangan pernah mengarang fakta, angka, atau testimoni.';
+const URL_WS='wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
+const KEY='jarvis_gemini_key';
+const mic=$('mic'),cap=$('cap'),ks=$('keySheet'),kin=$('keyIn');
+let useWorklet=true,ws=null,ctx=null,stream=null,micSrc=null,work=null,outGain=null,linked=false,playT=0,srcs=[],on=false,said='',capT=null;
+
+const mode=m=>{J.mode=m;J.expandTarget=0;mic.classList.toggle('on',m!=='idle');mic.setAttribute('aria-pressed',m!=='idle');
+  mic.setAttribute('aria-label',m==='idle'?'Ketuk untuk bicara':'Ketuk untuk berhenti');window.Jarvis&&Jarvis.setState(m)};
+const say=(t,hold)=>{clearTimeout(capT);cap.textContent=t;cap.classList.add('on');if(!hold)capT=setTimeout(()=>cap.classList.remove('on'),4000)};
+
+// ---- kunci ----
+const openKey=()=>{kin.value=localStorage.getItem(KEY)||'';ks.classList.add('open');setTimeout(()=>kin.focus(),300)};
+const closeKey=()=>ks.classList.remove('open');
+$('keySave').addEventListener('click',()=>{const v=kin.value.trim();if(!v){kin.focus();return}localStorage.setItem(KEY,v);closeKey();say('Kunci tersimpan. Ketuk mic untuk mulai.')});
+$('keyDel').addEventListener('click',()=>{localStorage.removeItem(KEY);kin.value='';say('Kunci dihapus dari perangkat ini.')});
+$('keyX').addEventListener('click',closeKey);
+$('brand').addEventListener('click',openKey);
+
+// ---- audio ----
+const WORKLET=`class P extends AudioWorkletProcessor{constructor(){super();this.r=sampleRate/16000;this.a=0;this.s=0;this.n=0;this.b=[]}
+process(i){const c=i[0]&&i[0][0];if(!c)return true;
+for(let k=0;k<c.length;k++){this.s+=c[k];this.n++;this.a+=1;if(this.a>=this.r){this.a-=this.r;this.b.push(this.s/this.n);this.s=0;this.n=0}}
+if(this.b.length>=1600){const o=new Int16Array(this.b.length);for(let k=0;k<o.length;k++){const v=Math.max(-1,Math.min(1,this.b[k]));o[k]=v<0?v*32768:v*32767}
+this.port.postMessage(o.buffer,[o.buffer]);this.b=[]}return true}}
+registerProcessor('pcm16',P);`;
+const b64=buf=>{const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)};
+const play=data=>{const bin=atob(data),n=bin.length>>1,f=new Float32Array(n);
+  for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;f[i]=v/32768}
+  const ab=ctx.createBuffer(1,n,24000);ab.getChannelData(0).set(f);
+  const s=ctx.createBufferSource();s.buffer=ab;s.connect(outGain);
+  const t=Math.max(ctx.currentTime+.04,playT);s.start(t);playT=t+ab.duration;srcs.push(s);
+  s.onended=()=>{srcs=srcs.filter(x=>x!==s);if(!srcs.length&&on)mode('listening')};
+  if(J.mode!=='speaking')mode('speaking')};
+const hush=()=>{srcs.forEach(s=>{try{s.stop()}catch(e){}});srcs=[];playT=0};
+
+// ---- sesi ----
+const stop=(msg)=>{on=false;hush();
+  if(ws){ws.onclose=null;try{ws.close()}catch(e){}ws=null}
+  if(work){work.port&&(work.port.onmessage=null);work.onaudioprocess=null;work.disconnect();work=null}
+  if(micSrc){micSrc.disconnect();micSrc=null}
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  mode('idle');if(msg)say(msg)};
+
+const start=async()=>{
+  const key=localStorage.getItem(KEY);if(!key){openKey();return}
+  on=true;mode('listening');say('Menyambung…',1);
+  try{
+    ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();await ctx.resume();
+    if(!outGain){outGain=ctx.createGain();outGain.connect(ctx.destination)}
+    if(!linked&&window.Jarvis){Jarvis.connectAudio(outGain);linked=true}
+    stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1}});
+    if(!on){stream.getTracks().forEach(t=>t.stop());return}
+    try{await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET],{type:'application/javascript'})));useWorklet=true}catch(e){useWorklet=false}
+  }catch(e){console.warn('[Jarvis] audio',e);stop(e&&e.name==='NotAllowedError'?'Izin mikrofon ditolak. Nyalakan di pengaturan browser.':'Mikrofon tidak bisa dipakai di sini.');return}
+
+  ws=new WebSocket(URL_WS+encodeURIComponent(key));
+  ws.onopen=()=>ws.send(JSON.stringify({setup:{model:MODEL,
+    generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}},
+    systemInstruction:{parts:[{text:PROMPT}]},
+    outputAudioTranscription:{},
+    contextWindowCompression:{slidingWindow:{}}}}));
+  ws.onmessage=async ev=>{let m;try{m=JSON.parse(typeof ev.data==='string'?ev.data:await ev.data.text())}catch(e){return}
+    if(m.setupComplete){
+      micSrc=ctx.createMediaStreamSource(stream);
+      const send=buf=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({realtimeInput:{audio:{data:b64(buf),mimeType:'audio/pcm;rate='+rate}}}))};
+      let rate=16000;
+      if(useWorklet){work=new AudioWorkletNode(ctx,'pcm16');work.port.onmessage=e=>send(e.data);micSrc.connect(work)}
+      else{ // cadangan untuk browser/file lokal tanpa AudioWorklet: kirim apa adanya, Google yang menyesuaikan rate
+        rate=ctx.sampleRate;work=ctx.createScriptProcessor(4096,1,1);const mute=ctx.createGain();mute.gain.value=0;
+        work.onaudioprocess=e=>{const c=e.inputBuffer.getChannelData(0),o=new Int16Array(c.length);for(let k=0;k<c.length;k++){const v=Math.max(-1,Math.min(1,c[k]));o[k]=v<0?v*32768:v*32767}send(o.buffer)};
+        work.port={};micSrc.connect(work);work.connect(mute);mute.connect(ctx.destination)}say('Silakan bicara, bos.');return}
+    const sc=m.serverContent;
+    if(sc){
+      if(sc.interrupted){hush();said='';mode('listening')}
+      const parts=sc.modelTurn&&sc.modelTurn.parts||[];
+      for(const p of parts)if(p.inlineData&&p.inlineData.data)play(p.inlineData.data);
+      if(sc.outputTranscription&&sc.outputTranscription.text){said+=sc.outputTranscription.text;say(said.slice(-140),1)}
+      if(sc.turnComplete){said='';clearTimeout(capT);capT=setTimeout(()=>cap.classList.remove('on'),3500)}
+    }
+    if(m.goAway)say('Sesi hampir habis. Ketuk mic lagi untuk lanjut.',1);
+  };
+  ws.onerror=()=>{};
+  ws.onclose=ev=>{const r=(ev.reason||'').toLowerCase();
+    if(r.includes('api key')||r.includes('api_key')||r.includes('permission')){stop('Kunci ditolak Google. Cek lagi kuncinya.');openKey()}
+    else if(r.includes('quota')||r.includes('exhausted')||r.includes('rate'))stop('Kuota Gemini lagi habis. Coba lagi nanti.');
+    else if(on)stop(ev.reason?('Terputus: '+ev.reason.slice(0,90)):'Sambungan terputus. Ketuk mic lagi.')};
+};
+
+mic.addEventListener('click',()=>{const sh=$('sheet');sh&&sh.classList.remove('open');$('hint').style.opacity=0;on?stop():start()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&on)stop()});
+}
+</script>
+
+
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+
+const canvas=document.getElementById('gl');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch(e){document.getElementById('nogl').style.display='grid';throw e}
+renderer.setClearColor(0x000000,1);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(35,1,.005,100);camera.position.set(0,0,4.4);
+const world=new THREE.Group();scene.add(world);      // parallax + napas
+const holo=new THREE.Group();world.add(holo);        // dirotasi OrbitControls lewat kamera
+
+// ---------- util ----------
+let seed=7;const R=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
+const rr=(a,b)=>a+R()*(b-a);
+const D2R=Math.PI/180;
+const noiseR=(th,ph)=>1+.035*(Math.sin(3*th+1.3)*Math.cos(2*ph)+.6*Math.sin(5*ph+2*th)+.4*Math.cos(7*th-ph*3));
+// medan kepadatan: area padat & bolong (tidak rata)
+const dens=v=>.5+.5*Math.sin(v.x*3.1+1.2)*Math.cos(v.y*2.7-.4)*Math.sin(v.z*2.3+2.1);
+
+class Layer{
+  constructor(id){this.id=id;this.p=[];this.b=[];this.ph=[];this.l=[];this.a=[]}
+  seg(a,b,br,ph,arc){this.p.push(a.x,a.y,a.z,b.x,b.y,b.z);for(let i=0;i<2;i++){this.b.push(br);this.ph.push(ph);this.l.push(this.id);this.a.push(arc)}}
+  // polyline dari fungsi f(t), t 0..1, dipecah jadi segmen
+  poly(f,n,br,ph,arcBase=0,thick=0){let prev=f(0);for(let i=1;i<=n;i++){const cur=f(i/n);this.seg(prev,cur,br*(.85+R()*.3),ph,arcBase+i/n);
+      for(let k=0;k<thick;k++){const o=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).multiplyScalar(.006);this.seg(prev.clone().add(o),cur.clone().add(o),br*.7,ph+k*.1,arcBase+i/n)}
+      prev=cur}}
+  build(mat){const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));
+    g.setAttribute('aBright',new THREE.Float32BufferAttribute(this.b,1));
+    g.setAttribute('aPhase',new THREE.Float32BufferAttribute(this.ph,1));
+    g.setAttribute('aLayer',new THREE.Float32BufferAttribute(this.l,1));
+    g.setAttribute('aArc',new THREE.Float32BufferAttribute(this.a,1));
+    const m=new THREE.LineSegments(g,mat);m.frustumCulled=false;return m}
+  get count(){return this.p.length/6}
+}
+const sph=(th,ph,r)=>new THREE.Vector3(r*Math.sin(ph)*Math.cos(th),r*Math.cos(ph),r*Math.sin(ph)*Math.sin(th));
+
+// ---------- shader ----------
+const U={uTime:{value:0},uAssemble:{value:0},uListen:{value:0},uAmp:{value:0},uExpand:{value:0},uBurst:{value:2},uCamDist:{value:4.4},uGain:{value:.6}};
+const mat=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
+vertexShader:`
+attribute float aBright,aPhase,aLayer,aArc;
+uniform float uTime,uAssemble,uListen,uAmp,uExpand,uBurst,uCamDist;
+varying float vI;
+float h(float n){return fract(sin(n)*43758.5453);}
+void main(){
+  vec3 p=position;float L=aLayer;float I=aBright;
+  float r0=length(p);
+  // jari-jari: berdenyut ke dalam saat listening
+  if(L==1.0){p*=1.0-uListen*0.12*(0.5+0.5*sin(uTime*6.0-aArc*9.0));I*=1.5*(1.0-aArc*0.7);}
+  // inti: makin terang saat listening
+  if(L==2.0){I*=0.75;}
+  // sabuk ekuator: beriak mengikuti amplitudo
+  if(L==3.0){float an=atan(p.z,p.x);p.y+=uAmp*0.07*sin(an*9.0+uTime*12.0);p.xz*=1.0+uAmp*0.035*sin(an*5.0-uTime*9.0);}
+  // serpihan: melayang menjauh, pudar, muncul lagi
+  if(L==5.0){float life=fract(uTime*0.035*(0.6+aPhase)+aPhase*7.0);p+=normalize(p)*life*0.55;I*=sin(life*3.14159);}
+  // semburan dari inti di puncak suara
+  if(L==6.0){vec3 d=normalize(p);p=vec3(0.0,-0.12,0.0)+d*(0.2+uBurst*(0.9+aPhase*1.2));I*=(1.0-clamp(uBurst,0.0,1.0))*step(uBurst,1.0);}
+  // tahan = mengembang
+  float lf=L==0.0?1.0:(L==1.0?0.55:(L==2.0?0.3:(L==3.0?0.8:(L==4.0?1.25:1.4))));
+  vec3 rd=normalize(vec3(h(aPhase*13.1)-0.5,h(aPhase*7.7)-0.5,h(aPhase*3.3)-0.5)+vec3(0.0001));
+  p+=(normalize(p+vec3(0.0001))*(0.12+aPhase*0.5)+rd*0.18)*uExpand*lf;
+  // dirakit dari inti saat load
+  float build=smoothstep(r0-0.12,r0+0.02,uAssemble*1.9);
+  // kedip 70-100% + glitch sesekali
+  float fl=0.7+0.3*(0.5+0.5*sin(uTime*(0.7+aPhase*2.3)+aPhase*61.0));
+  float gk=h(floor(uTime*14.0)+aPhase*917.0);float glitch=gk>0.996?0.0:(gk>0.992?2.2:1.0);
+  // aliran data sepanjang busur
+  float flow=0.72+0.28*sin(aArc*22.0-uTime*1.6+aPhase*6.28);
+  vec4 mv=modelViewMatrix*vec4(p,1.0);
+  gl_Position=projectionMatrix*mv;
+  float depth=clamp((-mv.z-uCamDist)*0.55/max(0.35,min(1.0,uCamDist/3.0))+0.5,0.0,1.0);
+  float nearF=smoothstep(0.02,0.35,-mv.z);
+  vI=I*fl*glitch*flow*build*mix(1.15,0.28,depth)*nearF*mix(1.7,1.0,clamp(uCamDist/2.5,0.0,1.0));
+}`,
+fragmentShader:`
+uniform float uGain;varying float vI;
+void main(){
+  float I=vI;
+  vec3 c0=vec3(0.541,0.290,0.031),c1=vec3(1.0,0.604,0.122),c2=vec3(1.0,0.773,0.290),c3=vec3(1.0,0.949,0.761);
+  vec3 c=I<0.4?mix(c0,c1,I/0.4):(I<0.8?mix(c1,c2,(I-0.4)/0.4):mix(c2,c3,clamp((I-0.8)/0.5,0.0,1.0)));
+  gl_FragColor=vec4(c*I*uGain,1.0);
+}`});
+
+// ---------- geometri ----------
+const groups={};
+const add=(name,layer,parent=holo)=>{const g=new THREE.Group();g.add(layer.build(mat));parent.add(g);groups[name]=g;return g};
+
+// 1. Cangkang luar
+const shell=new Layer(0);
+const tiltArc=(f)=>{if(R()<.35){const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(rr(-.18,.18),rr(-.3,.3),rr(-.18,.18)));return t=>f(t).applyQuaternion(q)}return f};
+for(const rs of [.965,1.0,1.03]){
+  // lintang
+  for(let i=0;i<22;i++){const ph=rr(12,168)*D2R;let th=rr(0,360)*D2R;const end=th+Math.PI*2;
+    while(th<end){const len=rr(2,15)*D2R,gap=rr(1.5,14)*D2R;const mid=sph(th+len/2,ph,1);
+      if(R()<.35+.65*dens(mid)){const t0=th,p=ph;const f=tiltArc(t=>{const a=t0+t*len;return sph(a,p,rs*noiseR(a,p))});
+        shell.poly(f,Math.max(2,Math.round(len/(1.6*D2R))),rr(.2,1),R(),R())}
+      th+=len+gap}}
+  // bujur
+  for(let i=0;i<26;i++){const th=rr(0,360)*D2R;let ph=rr(3,12)*D2R;
+    while(ph<Math.PI-.05){const len=rr(2,15)*D2R,gap=rr(1.5,14)*D2R;const mid=sph(th,ph+len/2,1);
+      if(R()<.35+.65*dens(mid)){const p0=ph,t=th;const f=tiltArc(s=>{const a=p0+s*len;return sph(t,a,rs*noiseR(t,a))});
+        shell.poly(f,Math.max(2,Math.round(len/(1.6*D2R))),rr(.2,1),R(),R())}
+      ph+=len+gap}}
+}
+// busur acak "saraf"
+for(let i=0;i<900;i++){const ax=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize();const u=new THREE.Vector3(1,0,0).cross(ax).normalize(),w=ax.clone().cross(u);
+  const a0=rr(0,Math.PI*2),len=rr(2,15)*D2R,r=rr(.9,1.04);const mid=u.clone().multiplyScalar(Math.cos(a0)).add(w.clone().multiplyScalar(Math.sin(a0)));
+  if(R()>.25+.75*dens(mid))continue;
+  shell.poly(t=>{const a=a0+t*len;return u.clone().multiplyScalar(Math.cos(a)*r).add(w.clone().multiplyScalar(Math.sin(a)*r))},4,rr(.2,1),R(),R())}
+
+for(let i=0;i<2500;i++){const v=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize();if(R()>.3+.7*dens(v))continue;v.multiplyScalar(rr(.94,1.05));const d=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize().multiplyScalar(.004);shell.seg(v,v.clone().add(d),rr(.3,.9),R(),R())}
+// 2. Jari-jari radial dari titik pusat di atas
+const spokes=new Layer(1);const HUB=new THREE.Vector3(0,.46,0);
+for(let i=0;i<64;i++){const az=rr(0,Math.PI*2),el=rr(-82,-6)*D2R;const d=new THREE.Vector3(Math.cos(el)*Math.cos(az),Math.sin(el),Math.cos(el)*Math.sin(az)).normalize();
+  const b=HUB.dot(d),c=HUB.lengthSq()-1,T=-b+Math.sqrt(b*b-c);let s=rr(0,.06);const br=rr(.45,1);
+  while(s<1){const len=rr(.04,.22),gap=rr(.01,.07);const s0=s,s1=Math.min(1,s+len);
+    spokes.poly(t=>d.clone().multiplyScalar(T*(s0+(s1-s0)*t)),2,br,R(),s0);s=s1+gap}}
+// simpul di titik pusat
+for(let i=0;i<70;i++){const ax=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize(),u=new THREE.Vector3(0,1,0).cross(ax).normalize(),w=ax.clone().cross(u),r=rr(.01,.05),a0=rr(0,6.3);
+  spokes.poly(t=>u.clone().multiplyScalar(Math.cos(a0+t*2)*r).add(w.clone().multiplyScalar(Math.sin(a0+t*2)*r)),4,rr(.7,1),R(),0)}
+
+// 3. Inti kusut (tengah agak bawah)
+const core=new Layer(2);
+for(let i=0;i<380;i++){const ax=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize(),u=new THREE.Vector3(.3,1,.2).cross(ax).normalize(),w=ax.clone().cross(u);
+  const r=.25*Math.pow(R(),.55),a0=rr(0,6.3),len=rr(.3,2.2);
+  core.poly(t=>u.clone().multiplyScalar(Math.cos(a0+t*len)*r).add(w.clone().multiplyScalar(Math.sin(a0+t*len)*r)),5,rr(.55,1),R(),R(),R()<.2?1:0)}
+// detail mikro: busur halus + titik kecil, kelihatan saat zoom dekat
+for(let i=0;i<1400;i++){const ax=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize(),u=new THREE.Vector3(.2,1,.4).cross(ax).normalize(),w=ax.clone().cross(u);
+  const r=rr(.015,.2),a0=rr(0,6.3),len=rr(.4,2.5);core.poly(t=>u.clone().multiplyScalar(Math.cos(a0+t*len)*r).add(w.clone().multiplyScalar(Math.sin(a0+t*len)*r)),6,rr(.12,.45),R(),R())}
+for(let i=0;i<2200;i++){const v=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize().multiplyScalar(.32*Math.pow(R(),.7)),d=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize().multiplyScalar(.0035);core.seg(v,v.clone().add(d),rr(.3,.9),R(),R())}
+for(let k=0;k<5;k++){const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(rr(-1,1),rr(0,3),rr(-1,1))),r=rr(.28,.42);
+  core.poly(t=>new THREE.Vector3(Math.cos(t*6.2832)*r,0,Math.sin(t*6.2832)*r).applyQuaternion(q),90,rr(.6,.9),R(),0,1)}
+
+// 4. Sabuk ekuator
+const eq=new Layer(3);
+for(const [r,y] of [[.99,0],[.965,.018],[1.012,-.014]]){let a=0;while(a<Math.PI*2){const len=rr(20,70)*D2R,gap=rr(.5,4)*D2R,a0=a;
+  eq.poly(t=>{const an=a0+t*len;return new THREE.Vector3(Math.cos(an)*r*noiseR(an,1.57),y,Math.sin(an)*r*noiseR(an,1.57))},Math.round(len/(1.2*D2R)),rr(.55,.9),R(),a0/6.28,1);a+=len+gap}}
+
+// 5. Tonjolan kiri-bawah
+const lobe=new Layer(4);const LA=new THREE.Vector3(-.82,-.42,.25).normalize();
+const lu=new THREE.Vector3(0,1,0).cross(LA).normalize(),lw=LA.clone().cross(lu);
+for(let i=0;i<38;i++){const a=rr(0,Math.PI*2),sp=rr(.2,.5);
+  const s0=LA.clone().add(lu.clone().multiplyScalar(Math.cos(a)*sp)).add(lw.clone().multiplyScalar(Math.sin(a)*sp)).normalize();
+  const a2=a+rr(.6,1.6),s1=LA.clone().add(lu.clone().multiplyScalar(Math.cos(a2)*sp*.8)).add(lw.clone().multiplyScalar(Math.sin(a2)*sp*.8)).normalize();
+  const ctl=LA.clone().multiplyScalar(rr(1.45,1.8)).add(lu.clone().multiplyScalar(rr(-.25,.25))).add(lw.clone().multiplyScalar(rr(-.25,.25)));
+  const curve=new THREE.QuadraticBezierCurve3(s0,ctl,s1);
+  let t=0;while(t<1){const len=rr(.08,.3),gap=rr(.02,.1),t0=t,t1=Math.min(1,t+len);lobe.poly(s=>curve.getPoint(t0+(t1-t0)*s),5,rr(.3,.95),R(),t0);t=t1+gap}}
+for(let k=0;k<7;k++){const d=.98+k*.09,r=.45*(1-k/9);const c=LA.clone().multiplyScalar(d);let a=rr(0,6.3);const end=a+6.28;
+  while(a<end){const len=rr(15,50)*D2R,a0=a;lobe.poly(t=>{const an=a0+t*len;return c.clone().add(lu.clone().multiplyScalar(Math.cos(an)*r)).add(lw.clone().multiplyScalar(Math.sin(an)*r))},Math.round(len/(3*D2R))+1,rr(.3,.8),R(),k/9);a+=len+rr(5,25)*D2R}}
+
+// 6. Serpihan (bias kiri-atas)
+const deb=new Layer(5);
+for(let i=0;i<1100;i++){let v=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize();if(R()<.55){v.x=-Math.abs(v.x)-.3;v.y=Math.abs(v.y)+.2;v.normalize()}
+  const r=rr(1.04,1.75),p=v.multiplyScalar(r),dir=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize(),len=R()<.35?.008:rr(.02,.09);
+  deb.seg(p,p.clone().add(dir.multiplyScalar(len)),rr(.3,1),R(),R())}
+// 7. Semburan (aktif saat bicara)
+const burst=new Layer(6);
+for(let i=0;i<260;i++){const d=new THREE.Vector3(rr(-1,1),rr(-1,1),rr(-1,1)).normalize().multiplyScalar(.01);burst.seg(d,d.clone().multiplyScalar(rr(3,8)),rr(.6,1),R(),R())}
+
+add('shell',shell);add('spokes',spokes).position.copy(HUB);
+add('core',core).position.set(0,-.12,0);add('eq',eq).position.set(0,-.12,0);
+add('deb',deb);add('burst',burst);
+const total=[shell,spokes,core,eq,deb,burst].reduce((s,l)=>s+l.count,0);
+window.__segments=total;
+
+// ---------- latar lab ----------
+const bgC=document.createElement('canvas');bgC.width=192;bgC.height=108;{
+  const g=bgC.getContext('2d');const gr=g.createLinearGradient(0,0,0,108);gr.addColorStop(0,'#000000');gr.addColorStop(1,'#000000');g.fillStyle=gr;g.fillRect(0,0,192,108);
+  }
+const bgTex=new THREE.CanvasTexture(bgC);bgTex.minFilter=bgTex.magFilter=THREE.LinearFilter;
+
+// ---------- post ----------
+const composer=new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene,camera));
+const bloom=new UnrealBloomPass(new THREE.Vector2(1,1),1.4,.5,.05);composer.addPass(bloom);
+const finalPass=new ShaderPass({uniforms:{tDiffuse:{value:null},tBg:{value:bgTex},uTime:{value:0},uRes:{value:new THREE.Vector2(1,1)}},
+vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`,
+fragmentShader:`
+uniform sampler2D tDiffuse,tBg;uniform float uTime;uniform vec2 uRes;varying vec2 vUv;
+void main(){
+  vec2 uv=vUv,dc=uv-0.5;float dist=length(dc*vec2(uRes.x/uRes.y,1.0))/0.9;
+  vec2 off=dc*dist*0.004;
+  vec3 h=vec3(texture2D(tDiffuse,uv+off).r,texture2D(tDiffuse,uv).g,texture2D(tDiffuse,uv-off).b);
+  vec3 bg=vec3(0.0);float k=0.0;
+  for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++){vec2 o=vec2(float(i),float(j))*vec2(0.012,0.02);bg+=texture2D(tBg,uv+o).rgb;k+=1.0;}
+  bg/=k;bg=pow(bg,vec3(1.15));
+  vec3 col=bg+h*(1.0-0.25*bg);
+  float l=dot(col,vec3(0.299,0.587,0.114));
+  col=mix(col,col*vec3(1.05,1.0,0.9),smoothstep(0.08,0.55,l));
+  col*=mix(1.0,0.38,smoothstep(0.35,1.1,dist));
+  float n=fract(sin(dot(uv*uRes+fract(uTime)*97.0,vec2(12.9898,78.233)))*43758.5453);
+  col=max(col+(n-0.5)*0.02,0.0);
+  gl_FragColor=vec4(col,1.0);
+}`});
+composer.addPass(finalPass);
+
+// ---------- kontrol ----------
+const controls=new OrbitControls(camera,canvas);
+controls.enableZoom=true;controls.zoomSpeed=.9;controls.enablePan=true;controls.screenSpacePanning=true;controls.panSpeed=.8;controls.zoomToCursor=true;controls.enableDamping=true;controls.dampingFactor=.05;controls.rotateSpeed=.6;
+
+const stage=document.getElementById('stage');let baseDist=0;
+const resize=()=>{const w=innerWidth,h=innerHeight,pr=Math.min(devicePixelRatio||1,2);
+  renderer.setPixelRatio(pr);renderer.setSize(w,h,false);composer.setPixelRatio(pr);composer.setSize(w,h);
+  camera.aspect=w/h;const t=Math.tan(17.5*D2R);
+  const dist=Math.max(2.15/(.68*2*t),2.75/(.94*2*t*camera.aspect));   // ~74% tinggi layar, muat lebar di HP
+  const ratio=baseDist?camera.position.length()/baseDist:1;baseDist=dist;controls.minDistance=.08;controls.maxDistance=dist*1.9;
+  const dir=camera.position.clone().normalize();camera.position.copy(dir.multiplyScalar(dist*ratio));camera.updateProjectionMatrix();
+  U.uCamDist.value=dist;finalPass.uniforms.uRes.value.set(w,h);
+  const r=stage.getBoundingClientRect(),cy=r.top+r.height*(w<=700?.42:.5),vis=2*t*dist;world.position.y=-(cy-h/2)/h*vis;controls.update()};
+new ResizeObserver(resize).observe(document.body);resize();
+
+// ---------- state ----------
+let state='idle',analyser=null,buf=null,amp=0,lastPeak=0,burstT=2,listen=0;
+const J=window.J||{};
+window.Jarvis={
+  setState(s){state=s},
+  // sambungkan AudioNode (TTS atau mic) untuk mode speaking
+  resetView(){controls.target.set(0,0,0);camera.position.set(0,0,baseDist);controls.update()},
+  connectAudio(node){const ctx=node.context;analyser=ctx.createAnalyser();analyser.fftSize=512;buf=new Uint8Array(analyser.fftSize);node.connect(analyser);return analyser}
+};
+let mx=0,my=0,tmx=0,tmy=0;addEventListener('pointermove',e=>{tmx=e.clientX/innerWidth-.5;tmy=e.clientY/innerHeight-.5});
+
+const t0=performance.now();let last=t0,exp=0,expV=0;
+const loop=now=>{
+  const dt=Math.min(.05,(now-last)/1000);last=now;const t=(now-t0)/1000;
+  U.uTime.value=t;finalPass.uniforms.uTime.value=t;
+  U.uAssemble.value=Math.min(1,t/2.0)**.8;
+  // amplitudo
+  let a=0;
+  if(state==='speaking'){
+    if(analyser){analyser.getByteTimeDomainData(buf);let s=0;for(const v of buf){const d=(v-128)/128;s+=d*d}a=Math.min(1,Math.sqrt(s/buf.length)*4)}
+    else a=Math.max(0,.55*Math.abs(Math.sin(t*7.7)*Math.sin(t*2.3+1))+.35*Math.abs(Math.sin(t*13.1))-.1);
+  }
+  amp+=(a-amp)*(a>amp?.5:.12);
+  if(state==='speaking'&&a>.55&&t-lastPeak>.35){lastPeak=t;burstT=0}
+  burstT+=dt*1.25;U.uBurst.value=burstT;U.uAmp.value=amp;
+  listen+=((state==='listening'?1:0)-listen)*dt*4;U.uListen.value=listen;
+  bloom.strength=1.4;U.uCamDist.value=camera.position.length();
+  // tahan = mengembang (pegas)
+  const want=Math.max(J.expandTarget||0,state==='listening'?.85+.15*Math.sin(t*5):state==='speaking'?.3+amp*.9:0);
+  expV+=(want-exp)*dt*38;expV*=Math.pow(.0009,dt);exp+=expV*dt;U.uExpand.value=Math.max(0,exp);
+  // gerak per lapisan
+  groups.shell.rotation.y+=.05*dt;
+  groups.spokes.rotation.y-=.09*dt;
+  groups.core.rotation.y+=.42*dt;groups.core.rotation.x=Math.sin(t*.9)*.18;groups.core.rotation.z=Math.cos(t*.7)*.14;
+  groups.eq.rotation.y-=.12*dt;
+  
+  groups.deb.rotation.y+=.02*dt;
+  // napas + parallax
+  holo.scale.setScalar(1.01+.01*Math.sin(t*Math.PI*2/4));
+  mx+=(tmx-mx)*.04;my+=(tmy-my)*.04;world.rotation.y=mx*.18;world.rotation.x=my*.12;
+  controls.update();composer.render();
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+window.__holoReady=true;
+</script>
+</body>
+</html>
